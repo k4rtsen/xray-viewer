@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.16)
+project(xray-viewer LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+add_executable(xray-viewer
+    src/main.cpp
+)
+
+target_compile_options(xray-viewer PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(xray-viewer PRIVATE Qt6::Widgets)
