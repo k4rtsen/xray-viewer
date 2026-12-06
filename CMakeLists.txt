@@ -10,7 +10,9 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 add_executable(xray-viewer
     src/main.cpp
+    src/XrayImage.h
+    src/XrayImage.cpp
 )
 
-target_compile_options(xray-viewer PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(xray-viewer PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 target_link_libraries(xray-viewer PRIVATE Qt6::Widgets)
