@@ -1,8 +1,5 @@
-#include <cstdint>
-#include <cstddef>
 #include <fstream>
 #include <utility>
-#include <vector>
 #include <algorithm>
 #include <cmath>
 #include "XrayImage.h"

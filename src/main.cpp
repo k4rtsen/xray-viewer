@@ -1,7 +1,8 @@
-#include <QApplication>
-#include <QMainWindow>
-#include "XrayImage.h"
+// #include <QApplication>
+// #include <QMainWindow>
 #include <iostream>
+#include "XrayImage.h"
+#include "GrayImage.h"
 
 int main(int argc, char *argv[])
 {
@@ -11,35 +12,42 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    QApplication app(argc, argv);
+    // QApplication app(argc, argv);
 
-    QMainWindow window;
-    window.setWindowTitle("X-Ray Viewer");
-    window.resize(800, 600);
-    window.show();
+    // QMainWindow window;
+    // window.setWindowTitle("X-Ray Viewer");
+    // window.resize(800, 600);
+    // window.show();
 
     XrayImage xrayimg;
     auto err = xrayimg.open_new_image(argv[1]);
     if (err != LoadError::success)
     {
         std::cerr << "Failed to open image, error code: " << static_cast<int>(err) << '\n';
+        return 1;
     }
 
+    GrayImage g_img;
     if (xrayimg.is_valid_image())
-        std::cout << "px 0,0:\t\t" << xrayimg.get_pixel(0, 0) << '\n'
-                  << "px 511,1023:\t" << xrayimg.get_pixel(511, 1023) << '\n'
-                  << "px 512,0:\t" << xrayimg.get_pixel(512, 0) << '\n'
-                  << "px 0,1024:\t" << xrayimg.get_pixel(0, 1024) << '\n'
-                  << "Min:\t\t" << xrayimg.get_min_value() << '\n'
-                  << "Max:\t\t" << xrayimg.get_max_value() << '\n'
-                  << "-12.5%:\t\t" << xrayimg.get_percentile(-12.5) << '\n'
-                  << "0%:\t\t" << xrayimg.get_percentile(0) << '\n'
-                  << "0.5%:\t\t" << xrayimg.get_percentile(0.5) << '\n'
-                  << "99.5%:\t\t" << xrayimg.get_percentile(99.5) << '\n'
-                  << "100%:\t\t" << xrayimg.get_percentile(100) << '\n'
-                  << "122%:\t\t" << xrayimg.get_percentile(122) << '\n';
-    else
-        std::cerr << "Image is not valid...\n";
+    {
+        const double low_p = {0.5}, high_p = {99.5};
+        int64_t low = xrayimg.get_percentile(low_p);
+        int64_t high = xrayimg.get_percentile(high_p);
+        if (low >= 0 && high >= 0)
+        {
+            g_img.build_img(xrayimg, static_cast<double>(low), static_cast<double>(high));
 
-    return app.exec();
+            std::cout << "Is valid gray picture? " << g_img.is_valid() << '\n';
+        }
+        else
+        {
+            std::cerr << "Borders is not valid...\n";
+        }
+    }
+    else
+    {
+        std::cerr << "Image is not valid...\n";
+    }
+
+    return 0; // app.exec();
 }

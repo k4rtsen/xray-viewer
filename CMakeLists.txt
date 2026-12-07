@@ -12,6 +12,10 @@ add_executable(xray-viewer
     src/main.cpp
     src/XrayImage.h
     src/XrayImage.cpp
+    src/GrayImage.h
+    src/GrayImage.cpp
+    src/ToneMapper.h
+    src/ToneMapper.cpp
 )
 
 target_compile_options(xray-viewer PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
