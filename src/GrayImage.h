@@ -8,7 +8,7 @@
 class GrayImage
 {
 private:
-    std::size_t width = {0}, height = {0}; // проверка с vector.size()
+    std::size_t width = {0}, height = {0};
     std::vector<uint8_t> gray_pixels;
 
 public:

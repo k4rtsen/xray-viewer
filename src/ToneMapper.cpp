@@ -1,21 +1,21 @@
 #include "ToneMapper.h"
 #include <cmath>
 
-std::vector<uint8_t> to_gray(const std::vector<uint32_t> &orig_intensity, double low, double high)
+std::vector<uint8_t> to_gray(const std::vector<uint32_t> &original_intensity, double low, double high)
 {
     constexpr uint8_t black = {0}, white = {255}, mid_gray = {128};
     // Одинаковые или не верные исходные данные, будет просто серая картинка
     if (low == high || low > high)
     {
-        return std::vector<uint8_t>(orig_intensity.size(), mid_gray);
+        return std::vector<uint8_t>(original_intensity.size(), mid_gray);
     }
 
     std::vector<uint8_t> temp_gray_pxs;
-    temp_gray_pxs.reserve(orig_intensity.size());
+    temp_gray_pxs.reserve(original_intensity.size());
     // На сколько нам нужно увеличить low, чтобы серый стал 1
     double step = (high - low) / white;
 
-    for (auto val : orig_intensity)
+    for (auto val : original_intensity)
     {
         if (val <= low)
         {

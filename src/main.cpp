@@ -1,5 +1,5 @@
-// #include <QApplication>
-// #include <QMainWindow>
+#include <QApplication>
+#include <QMainWindow>
 #include <iostream>
 #include "XrayImage.h"
 #include "GrayImage.h"
@@ -12,19 +12,18 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // QApplication app(argc, argv);
+    QApplication app(argc, argv);
 
-    // QMainWindow window;
-    // window.setWindowTitle("X-Ray Viewer");
-    // window.resize(800, 600);
-    // window.show();
+    QMainWindow window;
+    window.setWindowTitle("X-Ray Viewer");
+    window.resize(800, 600);
+    window.show();
 
     XrayImage xrayimg;
     auto err = xrayimg.open_new_image(argv[1]);
     if (err != LoadError::success)
     {
         std::cerr << "Failed to open image, error code: " << static_cast<int>(err) << '\n';
-        return 1;
     }
 
     GrayImage g_img;
@@ -46,8 +45,8 @@ int main(int argc, char *argv[])
     }
     else
     {
-        std::cerr << "Image is not valid...\n";
+        std::cerr << "Image is not valid...\nCouldn't create image...\n";
     }
 
-    return 0; // app.exec();
+    return app.exec();
 }
