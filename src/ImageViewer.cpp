@@ -1,9 +1,13 @@
 #include "ImageViewer.h"
 #include <QPainter>
+#include <QMouseEvent>
+#include <QPointF>
 #include <algorithm>
+#include <cmath>
 
 ImageViewer::ImageViewer(QWidget *parent) : QWidget(parent)
 {
+    setMouseTracking(true);
 }
 
 void ImageViewer::paintEvent(QPaintEvent *)
@@ -32,6 +36,50 @@ void ImageViewer::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.drawImage(target_rect, image);
+}
+
+void ImageViewer::mouseMoveEvent(QMouseEvent *event)
+{
+    if (image.isNull())
+    {
+        return;
+    }
+
+    QPointF pos = event->position();
+    if (target_rect.contains(pos))
+    {
+        // Расстояние от начала прямоугольника изображения
+        const double dx = pos.x() - target_rect.left();
+        const double dy = pos.y() - target_rect.top();
+
+        // Находим на сколько сжалось изображение от исходных размеров
+        const double scale_x = image.width() / target_rect.width();
+        const double scale_y = image.height() / target_rect.height();
+
+        // Вычисляем положение курсора в исходном изображении
+        const int x = static_cast<int>(std::floor(dx * scale_x));
+        const int y = static_cast<int>(std::floor(dy * scale_y));
+
+        // Отсеиваем погранияные значения
+        if (x < 0 || x >= image.width() ||
+            y < 0 || y >= image.height())
+        {
+            return;
+        }
+        emit pixel_hovered(x, y);
+    }
+    else
+    {
+        emit pixel_left();
+    }
+
+    QWidget::mouseMoveEvent(event);
+}
+
+void ImageViewer::leaveEvent(QEvent *event)
+{
+    QWidget::leaveEvent(event);
+    emit pixel_left();
 }
 
 void ImageViewer::set_image(const QImage &img)

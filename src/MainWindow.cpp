@@ -4,6 +4,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QString>
+#include <QStatusBar>
 
 #include "MainWindow.h"
 #include "QtBridge.h"
@@ -16,6 +17,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     viewer = new ImageViewer(this);
     setCentralWidget(viewer);
+
+    statusBar()->show();
 }
 
 void MainWindow::create_menu()
@@ -98,9 +101,29 @@ void MainWindow::open_file()
     this->brightness_contrast_action->setEnabled(true);
     //  - выводим изображение
     viewer->set_image(img);
+    connect(viewer, &ImageViewer::pixel_hovered, this, &MainWindow::on_pixel_hovered);
+    connect(viewer, &ImageViewer::pixel_left, this, &MainWindow::on_pixel_left);
 }
 
 void MainWindow::open_img_editor()
 {
     // TODO: открыть новое окно с ползунками для настроек изображения
+}
+
+void MainWindow::on_pixel_hovered(int x, int y)
+{
+    int64_t px_intensity = xray_img.get_pixel(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+    if (px_intensity < 0)
+    {
+        return;
+    }
+    QString text{"x = " + QString::number(x) +
+                 "\ty = " + QString::number(y) +
+                 "\t|\tintensity = " + QString::number(px_intensity)};
+    statusBar()->showMessage(text);
+}
+
+void MainWindow::on_pixel_left()
+{
+    statusBar()->clearMessage();
 }

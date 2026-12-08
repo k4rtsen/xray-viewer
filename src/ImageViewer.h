@@ -3,6 +3,8 @@
 #include <QImage>
 #include <QRectF>
 #include <QPaintEvent>
+#include <QMouseEvent>
+#include <QEvent>
 
 class ImageViewer : public QWidget
 {
@@ -13,6 +15,12 @@ private:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+
+signals:
+    void pixel_hovered(int x, int y);
+    void pixel_left();
 
 public:
     explicit ImageViewer(QWidget *parent = nullptr);

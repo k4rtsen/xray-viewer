@@ -14,7 +14,6 @@ private:
 public:
     GrayImage() = default;
     const std::vector<uint8_t> &get_pixels() const { return gray_pixels; }
-    int16_t get_pixel(uint16_t x, uint16_t y) const;
     size_t get_width() const { return width; }
     size_t get_height() const { return height; }
     // Отсекает пустой/битый объект

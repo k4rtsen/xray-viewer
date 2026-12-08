@@ -24,6 +24,8 @@ private:
 private slots:
     void open_file();
     void open_img_editor();
+    void on_pixel_hovered(int x, int y);
+    void on_pixel_left();
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
