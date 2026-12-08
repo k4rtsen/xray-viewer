@@ -18,6 +18,10 @@ add_executable(xray-viewer
     src/ToneMapper.cpp
     src/MainWindow.h
     src/MainWindow.cpp
+    src/ImageViewer.h
+    src/ImageViewer.cpp
+    src/QtBridge.h
+    src/QtBridge.cpp
 )
 
 target_compile_options(xray-viewer PRIVATE -Wall -Wextra -Wpedantic -Wconversion)

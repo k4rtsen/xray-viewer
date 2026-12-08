@@ -4,15 +4,18 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QString>
-#include <iostream>
 
 #include "MainWindow.h"
+#include "QtBridge.h"
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 {
     setWindowTitle("X-Ray Viewer");
     setWindowState(Qt::WindowMaximized);
     create_menu();
+
+    viewer = new ImageViewer(this);
+    setCentralWidget(viewer);
 }
 
 void MainWindow::create_menu()
@@ -81,9 +84,9 @@ void MainWindow::open_file()
     this->high = static_cast<double>(temp_high);
     this->brightness_contrast_action->setEnabled(true);
 
-    std::cout << "Low border: " << low << '\n'
-              << "High border: " << high << '\n'
-              << "File path: " << file_path.toStdString() << '\n';
+    g_image.build_img(xray_img, low, high);
+
+    viewer->set_image(to_qimage(g_image));
 }
 
 void MainWindow::open_img_editor()

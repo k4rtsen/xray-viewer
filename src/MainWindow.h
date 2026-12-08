@@ -2,6 +2,8 @@
 #include <QMainWindow>
 
 #include "XrayImage.h"
+#include "GrayImage.h"
+#include "ImageViewer.h"
 
 class QAction;
 
@@ -13,6 +15,8 @@ private:
     void create_menu();
 
     XrayImage xray_img;
+    GrayImage g_image;
+    ImageViewer *viewer = nullptr;
     double low = {0.0}, high = {0.0};
 
     QAction *brightness_contrast_action = nullptr;
