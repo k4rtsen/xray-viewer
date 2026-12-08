@@ -1,5 +1,6 @@
 #include "QtBridge.h"
 #include <cstring>
+#include <algorithm>
 
 QImage to_qimage(const GrayImage &gray)
 {
@@ -8,19 +9,16 @@ QImage to_qimage(const GrayImage &gray)
         return QImage();
     }
 
-    QImage result(static_cast<int>(gray.get_width()), static_cast<int>(gray.get_height()), QImage::Format_Grayscale8);
-    for (int y = 0; y < result.height(); ++y)
+    int w = static_cast<int>(gray.get_width());
+    int h = static_cast<int>(gray.get_height());
+
+    QImage result(w, h, QImage::Format_Grayscale8);
+
+    for (int i = 0; i < result.height(); ++i)
     {
-        uchar *line = result.scanLine(y);
-        for (int x = 0; x < result.width(); ++x)
-        {
-            int16_t px = gray.get_pixel(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
-            if (px < 0)
-            {
-                return QImage();
-            }
-            line[x] = static_cast<uchar>(px);
-        }
+        const uint8_t *gray_row = gray.get_pixels().data() + w * i; // откуда
+        uchar *line = result.scanLine(i);                           // куда
+        std::copy_n(gray_row, w, line);                             // копирование
     }
     return result;
 }

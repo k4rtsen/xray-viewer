@@ -12,14 +12,14 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 private:
-    void create_menu();
+    double low = {0.0}, high = {0.0};
 
     XrayImage xray_img;
     GrayImage g_image;
     ImageViewer *viewer = nullptr;
-    double low = {0.0}, high = {0.0};
-
     QAction *brightness_contrast_action = nullptr;
+
+    void create_menu();
 
 private slots:
     void open_file();

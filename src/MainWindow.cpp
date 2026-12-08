@@ -22,12 +22,12 @@ void MainWindow::create_menu()
 {
     QMenu *file_menu = menuBar()->addMenu("File");
 
-    QAction *open_action = file_menu->addAction("Open...");
+    QAction *open_action = file_menu->addAction("Open");
     connect(open_action, &QAction::triggered, this, &MainWindow::open_file);
 
     file_menu->addSeparator();
 
-    brightness_contrast_action = file_menu->addAction("Brightness/contrast...");
+    brightness_contrast_action = file_menu->addAction("Brightness/contrast");
     brightness_contrast_action->setEnabled(false);
     connect(brightness_contrast_action, &QAction::triggered, this, &MainWindow::open_img_editor);
 
@@ -48,7 +48,7 @@ void MainWindow::open_file()
         return;
     }
 
-    // Пытаемся открыть по пути, указанный выше
+    // Пытаемся прочитать файл, указанный выше
     const LoadError err = xray_img.open_new_image(file_path.toStdString());
     switch (err)
     {
@@ -68,25 +68,36 @@ void MainWindow::open_file()
         return;
     }
 
-    // Если нет никких ошибок, значит исходный вектор интенсивностей заполнен и можем дольше работать с ними
+    // Если нет никаких ошибок, значит исходный вектор интенсивностей заполнен и можем дальше работать с ними
     // Находим верхнюю и нижнюю границу отсечения
     int64_t temp_low = xray_img.get_percentile(low_percent);
     int64_t temp_high = xray_img.get_percentile(high_percent);
     // Если указаны некорректные проценты отсечения, обрываем вывод изображения
-    // Эту ошибку исправлять только программно, т.к. проценты зашиты в переменных low_percent, high_percent
+    // Эту ошибку можно исправлять только программно, т.к. проценты зашиты в переменных low_percent, high_percent
     if (temp_low < 0 || temp_high < 0)
     {
         QMessageBox::critical(this, "Borders is not valid...", "Check the cutoff boundaries that were specified.");
         return;
     }
-
     this->low = static_cast<double>(temp_low);
     this->high = static_cast<double>(temp_high);
-    this->brightness_contrast_action->setEnabled(true);
+    // Здесь у нас уже есть: класс, хранящий исходные интенсивности; нижняя и верхняя границы отсечения
 
+    // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
     g_image.build_img(xray_img, low, high);
+    // Форматируем полученные данные в объект QImage
+    QImage img = to_qimage(g_image);
+    if (img.isNull())
+    {
+        QMessageBox::critical(this, "Error pixels load", "The conversion of pixels into a coherent image has broken.");
+        return;
+    }
 
-    viewer->set_image(to_qimage(g_image));
+    // Если все хорошо построилось:
+    // - активируем пункт меню изменения изображения
+    this->brightness_contrast_action->setEnabled(true);
+    //  - выводим изображение
+    viewer->set_image(img);
 }
 
 void MainWindow::open_img_editor()
