@@ -19,10 +19,28 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     viewer = new ImageViewer(this);
     setCentralWidget(viewer);
-    connect(viewer, &ImageViewer::pixel_hovered, this, &MainWindow::on_pixel_hovered);
-    connect(viewer, &ImageViewer::pixel_left, this, &MainWindow::on_pixel_left);
+    connect(viewer, &ImageViewer::pixel_hovered, this,
+            &MainWindow::on_pixel_hovered);
+    connect(viewer, &ImageViewer::pixel_left, this,
+            &MainWindow::on_pixel_left);
+
+    worker = new EditorWorker(nullptr);
+    worker->moveToThread(&render_thread);
+    connect(this, &MainWindow::render_requested,
+            worker, &EditorWorker::render);
+    connect(worker, &EditorWorker::rendered,
+            this, &MainWindow::on_rendered);
+    connect(&render_thread, &QThread::finished,
+            worker, &QObject::deleteLater);
+    render_thread.start();
 
     statusBar()->show();
+}
+
+MainWindow::~MainWindow()
+{
+    render_thread.quit();
+    render_thread.wait();
 }
 
 void MainWindow::create_menu()
@@ -30,18 +48,21 @@ void MainWindow::create_menu()
     QMenu *file_menu = menuBar()->addMenu("File");
 
     QAction *open_action = file_menu->addAction("Open");
-    connect(open_action, &QAction::triggered, this, &MainWindow::open_file);
+    connect(open_action, &QAction::triggered, this,
+            &MainWindow::open_file);
 
     file_menu->addSeparator();
 
     brightness_contrast_action = file_menu->addAction("Brightness/contrast");
     brightness_contrast_action->setEnabled(false);
-    connect(brightness_contrast_action, &QAction::triggered, this, &MainWindow::open_img_editor);
+    connect(brightness_contrast_action, &QAction::triggered,
+            this, &MainWindow::open_img_editor);
 
     file_menu->addSeparator();
 
     QAction *quit_action = file_menu->addAction("Quit");
-    connect(quit_action, &QAction::triggered, this, &QWidget::close);
+    connect(quit_action, &QAction::triggered,
+            this, &QWidget::close);
 }
 
 void MainWindow::open_file()
@@ -56,7 +77,8 @@ void MainWindow::open_file()
     }
 
     // Пытаемся прочитать файл, указанный выше
-    const LoadError err = xray_img.open_new_image(file_path.toStdString());
+    XrayImage loaded_img;
+    const LoadError err = loaded_img.open_new_image(file_path.toStdString());
     switch (err)
     {
     case LoadError::success:
@@ -77,8 +99,8 @@ void MainWindow::open_file()
 
     // Если нет никаких ошибок, значит исходный вектор интенсивностей заполнен и можем дальше работать с ними
     // Находим верхнюю и нижнюю границу отсечения
-    int64_t temp_low = xray_img.get_percentile(low_percent);
-    int64_t temp_high = xray_img.get_percentile(high_percent);
+    int64_t temp_low = loaded_img.get_percentile(low_percent);
+    int64_t temp_high = loaded_img.get_percentile(high_percent);
     // Если указаны некорректные проценты отсечения, обрываем вывод изображения
     // Эту ошибку можно исправлять только программно, т.к. проценты зашиты в переменных low_percent, high_percent
     if (temp_low < 0 || temp_high < 0)
@@ -90,13 +112,32 @@ void MainWindow::open_file()
     low = base_low;
     base_high = static_cast<double>(temp_high);
     high = base_high;
+    if (loaded_img.is_valid_image())
+    {
+        xray_image = std::make_shared<const XrayImage>(std::move(loaded_img));
+        ++generation;
+    }
     // Здесь у нас уже есть: класс, хранящий исходные интенсивности; нижняя и верхняя границы отсечения
 
+    GrayImage g_image;
+    // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
+    if (xray_image && xray_image->is_valid_image())
+    {
+        g_image.build_img(*xray_image, low, high);
+    }
+    // Переносим полученные данные в объект QImage
+    QImage img = to_qimage(g_image);
+    if (img.isNull())
+    {
+        QMessageBox::critical(this, "Error pixels load", "The conversion of pixels into a coherent image has broken.");
+        return;
+    }
     // Если все хорошо построилось:
-    // - cобираем и выводим изображение
-    update_image();
+    //  - выводим изображение
+    viewer->set_image(img);
     // - активируем пункт меню изменения изображения
     this->brightness_contrast_action->setEnabled(true);
+    // - сбрасываем предыдущие значения слайдеров, если они есть
     if (editor_dialog)
     {
         editor_dialog->reset_sliders();
@@ -108,8 +149,10 @@ void MainWindow::open_img_editor()
     if (!editor_dialog)
     {
         editor_dialog = new EditorDialog(this);
-        connect(editor_dialog, &EditorDialog::settingsChanged, this, &MainWindow::on_editor_settings_changed);
-        connect(editor_dialog, &EditorDialog::resetRequested, this, &MainWindow::on_editor_reset);
+        connect(editor_dialog, &EditorDialog::settingsChanged,
+                this, &MainWindow::on_editor_settings_changed);
+        connect(editor_dialog, &EditorDialog::resetRequested,
+                this, &MainWindow::on_editor_reset);
     }
 
     editor_dialog->show();
@@ -119,7 +162,11 @@ void MainWindow::open_img_editor()
 
 void MainWindow::on_pixel_hovered(int x, int y)
 {
-    int64_t px_intensity = xray_img.get_pixel(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+    if (!xray_image && !xray_image->is_valid_image())
+    {
+        return;
+    }
+    int64_t px_intensity = xray_image->get_pixel(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
     if (px_intensity < 0)
     {
         return;
@@ -139,50 +186,48 @@ void MainWindow::on_editor_settings_changed(int brightness, int contrast)
 {
     // Ширина
     const double span = base_high - base_low;
-    if (span <= 0)
-    {
-        low = base_low;
-        high = base_high;
-        update_image();
-        return;
-    }
-
+    // Центр
     const double center = 0.5 * (base_low + base_high);
+    // Половина ширины
     const double half_span = 0.5 * span;
 
+    // На пол ширины двигаем вправо или влево
     const double shift = (static_cast<double>(brightness) / 100.0) * span;
+    // Считаем где будет новый центр
     const double new_center = center - shift;
 
     const double scale = std::pow(4.0, -static_cast<double>(contrast) / 100);
     const double new_half_span = std::max(1.0, half_span * scale);
 
+    // Собираем текущие показатели границ
     double cur_low = new_center - new_half_span;
     double cur_high = new_center + new_half_span;
 
+    // Передаем в члены класса (!не базовые, которые считаются вначале и больше не меняются!)
     low = cur_low;
     high = cur_high;
 
-    update_image();
+    if (xray_image && xray_image->is_valid_image())
+    {
+        emit render_requested(xray_image, low, high, generation);
+    }
 }
 
 void MainWindow::on_editor_reset()
 {
     low = base_low;
     high = base_high;
-    update_image();
+    if (xray_image && xray_image->is_valid_image())
+    {
+        emit render_requested(xray_image, low, high, generation);
+    }
 }
 
-void MainWindow::update_image()
+void MainWindow::on_rendered(const QImage &image, quint64 gen)
 {
-    // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
-    g_image.build_img(xray_img, low, high);
-    // Переносим полученные данные в объект QImage
-    QImage img = to_qimage(g_image);
-    if (img.isNull())
+    if (gen != generation || image.isNull())
     {
-        QMessageBox::critical(this, "Error pixels load", "The conversion of pixels into a coherent image has broken.");
         return;
     }
-    //  - выводим изображение
-    viewer->set_image(img);
+    viewer->set_image(image);
 }
