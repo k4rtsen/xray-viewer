@@ -60,10 +60,11 @@ void ImageViewer::mouseMoveEvent(QMouseEvent *event)
         const int x = static_cast<int>(std::floor(dx * scale_x));
         const int y = static_cast<int>(std::floor(dy * scale_y));
 
-        // Отсеиваем погранияные значения
+        // Отсеиваем пограничные значения
         if (x < 0 || x >= image.width() ||
             y < 0 || y >= image.height())
         {
+            emit pixel_left();
             return;
         }
         emit pixel_hovered(x, y);

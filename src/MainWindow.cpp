@@ -6,6 +6,8 @@
 #include <QString>
 #include <QStatusBar>
 
+#include <cmath>
+#include <algorithm>
 #include "MainWindow.h"
 #include "QtBridge.h"
 
@@ -17,6 +19,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     viewer = new ImageViewer(this);
     setCentralWidget(viewer);
+    connect(viewer, &ImageViewer::pixel_hovered, this, &MainWindow::on_pixel_hovered);
+    connect(viewer, &ImageViewer::pixel_left, this, &MainWindow::on_pixel_left);
 
     statusBar()->show();
 }
@@ -82,32 +86,35 @@ void MainWindow::open_file()
         QMessageBox::critical(this, "Borders is not valid...", "Check the cutoff boundaries that were specified.");
         return;
     }
-    this->low = static_cast<double>(temp_low);
-    this->high = static_cast<double>(temp_high);
+    base_low = static_cast<double>(temp_low);
+    low = base_low;
+    base_high = static_cast<double>(temp_high);
+    high = base_high;
     // Здесь у нас уже есть: класс, хранящий исходные интенсивности; нижняя и верхняя границы отсечения
 
-    // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
-    g_image.build_img(xray_img, low, high);
-    // Форматируем полученные данные в объект QImage
-    QImage img = to_qimage(g_image);
-    if (img.isNull())
-    {
-        QMessageBox::critical(this, "Error pixels load", "The conversion of pixels into a coherent image has broken.");
-        return;
-    }
-
     // Если все хорошо построилось:
+    // - cобираем и выводим изображение
+    update_image();
     // - активируем пункт меню изменения изображения
     this->brightness_contrast_action->setEnabled(true);
-    //  - выводим изображение
-    viewer->set_image(img);
-    connect(viewer, &ImageViewer::pixel_hovered, this, &MainWindow::on_pixel_hovered);
-    connect(viewer, &ImageViewer::pixel_left, this, &MainWindow::on_pixel_left);
+    if (editor_dialog)
+    {
+        editor_dialog->reset_sliders();
+    }
 }
 
 void MainWindow::open_img_editor()
 {
-    // TODO: открыть новое окно с ползунками для настроек изображения
+    if (!editor_dialog)
+    {
+        editor_dialog = new EditorDialog(this);
+        connect(editor_dialog, &EditorDialog::settingsChanged, this, &MainWindow::on_editor_settings_changed);
+        connect(editor_dialog, &EditorDialog::resetRequested, this, &MainWindow::on_editor_reset);
+    }
+
+    editor_dialog->show();
+    editor_dialog->raise();
+    editor_dialog->activateWindow();
 }
 
 void MainWindow::on_pixel_hovered(int x, int y)
@@ -126,4 +133,56 @@ void MainWindow::on_pixel_hovered(int x, int y)
 void MainWindow::on_pixel_left()
 {
     statusBar()->clearMessage();
+}
+
+void MainWindow::on_editor_settings_changed(int brightness, int contrast)
+{
+    // Ширина
+    const double span = base_high - base_low;
+    if (span <= 0)
+    {
+        low = base_low;
+        high = base_high;
+        update_image();
+        return;
+    }
+
+    const double center = 0.5 * (base_low + base_high);
+    const double half_span = 0.5 * span;
+
+    const double shift = (static_cast<double>(brightness) / 100.0) * span;
+    const double new_center = center - shift;
+
+    const double scale = std::pow(4.0, -static_cast<double>(contrast) / 100);
+    const double new_half_span = std::max(1.0, half_span * scale);
+
+    double cur_low = new_center - new_half_span;
+    double cur_high = new_center + new_half_span;
+
+    low = cur_low;
+    high = cur_high;
+
+    update_image();
+}
+
+void MainWindow::on_editor_reset()
+{
+    low = base_low;
+    high = base_high;
+    update_image();
+}
+
+void MainWindow::update_image()
+{
+    // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
+    g_image.build_img(xray_img, low, high);
+    // Переносим полученные данные в объект QImage
+    QImage img = to_qimage(g_image);
+    if (img.isNull())
+    {
+        QMessageBox::critical(this, "Error pixels load", "The conversion of pixels into a coherent image has broken.");
+        return;
+    }
+    //  - выводим изображение
+    viewer->set_image(img);
 }

@@ -22,6 +22,8 @@ add_executable(xray-viewer
     src/ImageViewer.cpp
     src/QtBridge.h
     src/QtBridge.cpp
+    src/EditorDialog.h
+    src/EditorDialog.cpp
 )
 
 target_compile_options(xray-viewer PRIVATE -Wall -Wextra -Wpedantic -Wconversion)

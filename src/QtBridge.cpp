@@ -18,7 +18,7 @@ QImage to_qimage(const GrayImage &gray)
     {
         const uint8_t *gray_row = gray.get_pixels().data() + w * i; // откуда
         uchar *line = result.scanLine(i);                           // куда
-        std::copy_n(gray_row, w, line);                             // копирование
+        std::copy_n(gray_row, w, line);                             // копирование построчно
     }
     return result;
 }
