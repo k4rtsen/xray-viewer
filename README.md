@@ -6,7 +6,7 @@
  
 Требования: Qt 6 (Widgets), CMake 3.16+, компилятор с поддержкой C++17.
  
-Ubuntu:
+### Ubuntu:
 ```bash
 sudo apt install build-essential cmake ninja-build qt6-base-dev
 ```
@@ -17,7 +17,22 @@ cmake -B build -G Ninja
 ninja -C build
 ./build/xray-viewer
 ```
+
+### Windows (MSYS2)
  
+1. Установить [MSYS2](https://www.msys2.org/) и открыть терминал **MSYS2 UCRT64**.
+2. Установить компилятор, CMake, Ninja и Qt:
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
+  mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base
+```
+3. Собрать и запустить в том же терминале, из корня проекта:
+```bash
+cmake -B build -G Ninja
+ninja -C build
+./build/xray-viewer.exe
+```
+
 Проект собирается с флагами `-Wall -Wextra -Wpedantic -Wconversion` без предупреждений.
  
 ## Использование
@@ -83,5 +98,5 @@ ninja -C build
  
 - Размер снимка фиксирован 2 097 152 байта (512 ширина × 1024 высота x 4 байт на пиксель), файлы другого размера отклоняются.
 - Изменения яркости и контраста не сохраняются.
-- Проверено на Ubuntu (WSL2) с Qt 6.
+- Проверено на Ubuntu (WSL2) и Windows 11 (MSYS2) с Qt 6.
  
