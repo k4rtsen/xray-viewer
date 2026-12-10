@@ -1,6 +1,3 @@
-#include <QDebug>
-#include <QThread>
-
 #include "EditorWorker.h"
 #include "GrayImage.h"
 #include "QtBridge.h"

@@ -24,21 +24,20 @@ private:
     EditorDialog *editor_dialog = nullptr;
     QAction *brightness_contrast_action = nullptr;
 
-    // TODO: свежая очередь. Запускать поток только тогда, когда предыдущий закончился.
-    // Если есть очередь из данных мы передаем в поток самые свежие
-    // данные, а не просчитываем по очереди все, что пришло
+    // У работника не больше одного запроса; пока он занят, изменения
+    // только отмечаются в pending_render, а после ответа отправляются
+    // самые свежие low/high
     bool render_busy = {false};
     bool pending_render = {false};
-    double pending_low = {0.0};
-    double pending_high = {0.0};
-    quint64 pending_gen = {0};
 
-    // счетчик открывающихся файлов, нужен, чтобы пришедший результат старого снимка не изменил новый
+    // счетчик открывающихся файлов, нужен, чтобы пришедший результат
+    // старого снимка не изменил новый
     quint64 generation = {0};
     EditorWorker *worker = nullptr;
     QThread render_thread;
 
     void create_menu();
+    void request_render();
 
 private slots:
     void open_file();

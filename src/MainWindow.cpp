@@ -19,17 +19,23 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     viewer = new ImageViewer(this);
     setCentralWidget(viewer);
+    // Курсор на изображении, вызывается on_pixel_hovered
     connect(viewer, &ImageViewer::pixel_hovered, this,
             &MainWindow::on_pixel_hovered);
+    // Курсор покинул изображение, вызывается on_pixel_left
     connect(viewer, &ImageViewer::pixel_left, this,
             &MainWindow::on_pixel_left);
 
     worker = new EditorWorker(nullptr);
+    // Все методы worker, выполняется в потоке render_thread
     worker->moveToThread(&render_thread);
+    // emit render_requested у нас вызывается только в request_render
     connect(this, &MainWindow::render_requested,
             worker, &EditorWorker::render);
+    // Когда закончена работа у работника, он возвращает результат в on_rendered
     connect(worker, &EditorWorker::rendered,
             this, &MainWindow::on_rendered);
+    // Как только поток закончит свою работу, мы удаляем работника
     connect(&render_thread, &QThread::finished,
             worker, &QObject::deleteLater);
     render_thread.start();
@@ -99,23 +105,21 @@ void MainWindow::open_file()
 
     // Если нет никаких ошибок, значит исходный вектор интенсивностей заполнен и можем дальше работать с ними
     // Находим верхнюю и нижнюю границу отсечения
-    int64_t temp_low = loaded_img.get_percentile(low_percent);
-    int64_t temp_high = loaded_img.get_percentile(high_percent);
-    // Если указаны некорректные проценты отсечения, обрываем вывод изображения
-    // Эту ошибку можно исправлять только программно, т.к. проценты зашиты в переменных low_percent, high_percent
+    double temp_low = static_cast<double>(loaded_img.get_percentile(low_percent));
+    double temp_high = static_cast<double>(loaded_img.get_percentile(high_percent));
+    // Если указаны некорректные проценты отсечения или произошла другая ошибка (вернулось -1), обрываем вывод изображения
     if (temp_low < 0 || temp_high < 0)
     {
         QMessageBox::critical(this, "Invalid cutoff bounds...", "Check the cutoff boundaries that were specified.");
         return;
     }
-    low = static_cast<double>(temp_low);
-    high = static_cast<double>(temp_high);
-    // Пока строим картинку из локальных данных
+
+    // Строим картинку из локальных данных
     GrayImage g_image;
     // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
     if (loaded_img.is_valid_image())
     {
-        g_image.build_img(loaded_img, low, high);
+        g_image.build_img(loaded_img, temp_low, temp_high);
     }
     // Переносим полученные данные в объект QImage
     QImage img = to_qimage(g_image);
@@ -126,14 +130,16 @@ void MainWindow::open_file()
     }
 
     // Если все хорошо построилось:
-    // - переносим локальные данные в глобальные
+    // - переносим локальные данные в класс
+    low = temp_low;
+    high = temp_high;
     base_low = low;
     base_high = high;
-    if (loaded_img.is_valid_image())
-    {
-        xray_image = std::make_shared<const XrayImage>(std::move(loaded_img));
-        ++generation;
-    }
+    xray_image = std::make_shared<const XrayImage>(std::move(loaded_img));
+    // обновляем генерацию (какой по счету файл пришел)
+    ++generation;
+    // если у старого файла была очередь, она не актуальна, сбрасываем
+    pending_render = false;
     //  - выводим изображение
     viewer->set_image(img);
     // - активируем пункт меню изменения изображения
@@ -147,15 +153,18 @@ void MainWindow::open_file()
 
 void MainWindow::open_img_editor()
 {
+    // Создаем окно диалога один раз, при первом выборе пункта меню
     if (!editor_dialog)
     {
         editor_dialog = new EditorDialog(this);
+        // если в editor_dialog меняются ползунки, вызывается on_editor_settings_changed
         connect(editor_dialog, &EditorDialog::settingsChanged,
                 this, &MainWindow::on_editor_settings_changed);
+        // если нажимается кнопка сброса, вызывается on_editor_reset
         connect(editor_dialog, &EditorDialog::resetRequested,
                 this, &MainWindow::on_editor_reset);
     }
-
+    // Заново окно editor не создаем, а просто скрываем и раскрываем
     editor_dialog->show();
     editor_dialog->raise();
     editor_dialog->activateWindow();
@@ -196,13 +205,13 @@ void MainWindow::on_editor_settings_changed(int brightness, int contrast)
     // минимальной наоборот low = base_high, причем и low, и high
     // двигаются в одну сторону и на одинаковое расстояние
 
-    // На ширину двигаем вправо или влево
+    // Сдвиг до полной ширины влево или вправо, пропорционально яркости
     const double shift = (static_cast<double>(brightness) / 100.0) * span;
     // Считаем где будет новый центр
     const double new_center = center - shift;
 
-    // При максимально контрастности окно [low, high] сужается в 4 раза,
-    // а при минимально расширяется в 4 раза
+    // При максимальной контрастности окно [low, high] сужается в 4 раза,
+    // а при минимальной расширяется в 4 раза
 
     // Насколько должно расшириться/сузиться
     const double scale = std::pow(4.0, -static_cast<double>(contrast) / 100);
@@ -216,28 +225,49 @@ void MainWindow::on_editor_settings_changed(int brightness, int contrast)
     // Передаем в члены класса (!не базовые, которые считаются вначале и больше не меняются!)
     low = cur_low;
     high = cur_high;
-
-    if (xray_image && xray_image->is_valid_image())
-    {
-        emit render_requested(xray_image, low, high, generation);
-    }
+    request_render();
 }
 
 void MainWindow::on_editor_reset()
 {
     low = base_low;
     high = base_high;
-    if (xray_image && xray_image->is_valid_image())
-    {
-        emit render_requested(xray_image, low, high, generation);
-    }
+    request_render();
 }
 
 void MainWindow::on_rendered(const QImage &image, quint64 gen)
 {
-    if (gen != generation || image.isNull())
+    // Как только работник завершает свою работу, сбрасываем его занятость
+    render_busy = false;
+    // Показываем, только если ответ относится к текущему файлу и картинка не пустая
+    if (gen == generation && !image.isNull())
+    {
+        viewer->set_image(image);
+    }
+    // Если есть отложенное изменение, сбрасываем флаг и заново запускаем рендеринг
+    if (pending_render)
+    {
+        pending_render = false;
+        request_render();
+    }
+}
+
+void MainWindow::request_render()
+{
+    if (!xray_image || !xray_image->is_valid_image())
     {
         return;
     }
-    viewer->set_image(image);
+    // Если пришло какое-то изменение от слайдеров или кнопки,
+    // и рендер пока выполняет свою работу, то есть неотправленные изменения
+    if (render_busy)
+    {
+        pending_render = true;
+        return;
+    }
+
+    // Устанавливаем, что работник начал свою работу
+    render_busy = true;
+    // И запускаем его
+    emit render_requested(xray_image, low, high, generation);
 }
