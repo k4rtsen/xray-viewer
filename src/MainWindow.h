@@ -1,11 +1,10 @@
 #pragma once
-#include <memory>
 #include <QMainWindow>
 #include <QThread>
 #include <QAction>
+#include <memory>
 
 #include "XrayImage.h"
-#include "GrayImage.h"
 #include "ImageViewer.h"
 #include "EditorDialog.h"
 #include "EditorWorker.h"
@@ -25,6 +24,16 @@ private:
     EditorDialog *editor_dialog = nullptr;
     QAction *brightness_contrast_action = nullptr;
 
+    // TODO: свежая очередь. Запускать поток только тогда, когда предыдущий закончился.
+    // Если есть очередь из данных мы передаем в поток самые свежие
+    // данные, а не просчитываем по очереди все, что пришло
+    bool render_busy = {false};
+    bool pending_render = {false};
+    double pending_low = {0.0};
+    double pending_high = {0.0};
+    quint64 pending_gen = {0};
+
+    // счетчик открывающихся файлов, нужен, чтобы пришедший результат старого снимка не изменил новый
     quint64 generation = {0};
     EditorWorker *worker = nullptr;
     QThread render_thread;

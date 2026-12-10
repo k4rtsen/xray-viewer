@@ -52,7 +52,7 @@ void ImageViewer::mouseMoveEvent(QMouseEvent *event)
         const double dx = pos.x() - target_rect.left();
         const double dy = pos.y() - target_rect.top();
 
-        // Находим на сколько сжалось изображение от исходных размеров
+        // Находим насколько сжалось изображение от исходных размеров
         const double scale_x = image.width() / target_rect.width();
         const double scale_y = image.height() / target_rect.height();
 

@@ -1,7 +1,7 @@
 #include "EditorDialog.h"
-#include <QBoxLayout>
-#include <QLabel>
+#include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <QLabel>
 #include <QSignalBlocker>
 
 EditorDialog::EditorDialog(QWidget *parent) : QDialog(parent)

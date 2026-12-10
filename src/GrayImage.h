@@ -17,7 +17,7 @@ public:
     size_t get_width() const { return width; }
     size_t get_height() const { return height; }
     // Отсекает пустой/битый объект
-    // Может быть так, что вектор еще не заполнен и size = 0 == width{0} + height{0} вернуть true
+    // Пустой вектор не валидный и ширина х высота = размеру изображения исходных данных
     bool is_valid() const { return !gray_pixels.empty() && (gray_pixels.size() == (width * height)); }
     void build_img(const XrayImage &, double, double);
 };

@@ -7,6 +7,9 @@
 class EditorWorker : public QObject
 {
     Q_OBJECT
+
+private:
+
 public slots:
     void render(std::shared_ptr<const XrayImage> xray_img,
                 double low,

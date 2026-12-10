@@ -39,8 +39,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
 MainWindow::~MainWindow()
 {
-    render_thread.quit();
-    render_thread.wait();
+    render_thread.quit(); // говорит фоновому потоку: заверши цикл событий потока, как только освободишься
+    render_thread.wait(); // говорит главному потоку: подожди, пока фоновый поток завершит свою работу
 }
 
 void MainWindow::create_menu()
@@ -105,34 +105,35 @@ void MainWindow::open_file()
     // Эту ошибку можно исправлять только программно, т.к. проценты зашиты в переменных low_percent, high_percent
     if (temp_low < 0 || temp_high < 0)
     {
-        QMessageBox::critical(this, "Borders is not valid...", "Check the cutoff boundaries that were specified.");
+        QMessageBox::critical(this, "Invalid cutoff bounds...", "Check the cutoff boundaries that were specified.");
         return;
     }
-    base_low = static_cast<double>(temp_low);
-    low = base_low;
-    base_high = static_cast<double>(temp_high);
-    high = base_high;
-    if (loaded_img.is_valid_image())
-    {
-        xray_image = std::make_shared<const XrayImage>(std::move(loaded_img));
-        ++generation;
-    }
-    // Здесь у нас уже есть: класс, хранящий исходные интенсивности; нижняя и верхняя границы отсечения
-
+    low = static_cast<double>(temp_low);
+    high = static_cast<double>(temp_high);
+    // Пока строим картинку из локальных данных
     GrayImage g_image;
     // Переводим исходные пиксели в шкалу [0-255], где 0 - черный, 255 - белый
-    if (xray_image && xray_image->is_valid_image())
+    if (loaded_img.is_valid_image())
     {
-        g_image.build_img(*xray_image, low, high);
+        g_image.build_img(loaded_img, low, high);
     }
     // Переносим полученные данные в объект QImage
     QImage img = to_qimage(g_image);
     if (img.isNull())
     {
-        QMessageBox::critical(this, "Error pixels load", "The conversion of pixels into a coherent image has broken.");
+        QMessageBox::critical(this, "Image conversion error", "Failed to convert pixels into an image.");
         return;
     }
+
     // Если все хорошо построилось:
+    // - переносим локальные данные в глобальные
+    base_low = low;
+    base_high = high;
+    if (loaded_img.is_valid_image())
+    {
+        xray_image = std::make_shared<const XrayImage>(std::move(loaded_img));
+        ++generation;
+    }
     //  - выводим изображение
     viewer->set_image(img);
     // - активируем пункт меню изменения изображения
@@ -162,7 +163,7 @@ void MainWindow::open_img_editor()
 
 void MainWindow::on_pixel_hovered(int x, int y)
 {
-    if (!xray_image && !xray_image->is_valid_image())
+    if (!xray_image || !xray_image->is_valid_image())
     {
         return;
     }
@@ -191,12 +192,21 @@ void MainWindow::on_editor_settings_changed(int brightness, int contrast)
     // Половина ширины
     const double half_span = 0.5 * span;
 
-    // На пол ширины двигаем вправо или влево
+    // При максимальной яркости high = base_low, а при
+    // минимальной наоборот low = base_high, причем и low, и high
+    // двигаются в одну сторону и на одинаковое расстояние
+
+    // На ширину двигаем вправо или влево
     const double shift = (static_cast<double>(brightness) / 100.0) * span;
     // Считаем где будет новый центр
     const double new_center = center - shift;
 
+    // При максимально контрастности окно [low, high] сужается в 4 раза,
+    // а при минимально расширяется в 4 раза
+
+    // Насколько должно расшириться/сузиться
     const double scale = std::pow(4.0, -static_cast<double>(contrast) / 100);
+    // Сколько должно отойти от текущего центра (если была изменена яркость, то центр высчитывается на предыдущем этапе)
     const double new_half_span = std::max(1.0, half_span * scale);
 
     // Собираем текущие показатели границ

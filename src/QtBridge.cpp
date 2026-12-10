@@ -1,5 +1,4 @@
 #include "QtBridge.h"
-#include <cstring>
 #include <algorithm>
 
 QImage to_qimage(const GrayImage &gray)

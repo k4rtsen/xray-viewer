@@ -13,9 +13,9 @@ using std::move,
 
 LoadError XrayImage::open_new_image(const std::string &file_path)
 {
-    constexpr std::size_t pixel_in_bytes = {4};
-    constexpr std::size_t byte_size = {8};
-    constexpr std::size_t file_size = {width * height * pixel_in_bytes};
+    constexpr std::size_t bytes_per_pixel = {4};
+    constexpr std::size_t bits_per_byte = {8};
+    constexpr std::size_t file_size = {width * height * bytes_per_pixel};
     vector<uint32_t> temp_pixels;
 
     ifstream file(file_path, ios::binary);
@@ -50,14 +50,14 @@ LoadError XrayImage::open_new_image(const std::string &file_path)
         // по данным из тестовых файлов последний (4-й) байт всегда будет 0
         uint32_t pixel = {0};
         // Для одного пикселя читаем 4 байта (по условию ТЗ)
-        for (uint8_t byte = 0; byte < pixel_in_bytes; ++byte)
+        for (uint8_t byte = 0; byte < bytes_per_pixel; ++byte)
         {
             int cur_byte = file.get();
             if (file.bad() || cur_byte < 0)
             {
                 return LoadError::read_error;
             }
-            pixel += (static_cast<uint32_t>(cur_byte) << (byte_size * byte));
+            pixel += (static_cast<uint32_t>(cur_byte) << (bits_per_byte * byte));
         }
         // Пока записываем во временные переменные, чтобы не испортить члены класса
         if (pixel < min)
